@@ -1,0 +1,27 @@
+# Rust / Tauri build artifacts
+src-tauri/target/
+src-tauri/gen/
+
+# Tauri generated schemas (auto-regenerated at build time)
+src-tauri/gen/
+
+# Node (if ever added)
+node_modules/
+dist/
+
+# Env / secrets
+.env
+.env.*
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# User-uploaded sounds (runtime data, not source)
+src-tauri/sounds/
