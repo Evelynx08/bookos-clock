@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Bookos Clock
+Comment=Reloj, alarmas y temporizador
+Exec=bookos-clock
+Icon=alarm-symbolic
+Type=Application
+Categories=Utility;Clock;
+StartupNotify=true
