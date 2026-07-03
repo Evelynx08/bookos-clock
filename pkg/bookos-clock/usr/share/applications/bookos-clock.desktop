@@ -2,7 +2,8 @@
 Name=Bookos Clock
 Comment=Reloj, alarmas y temporizador
 Exec=bookos-clock
-Icon=alarm-symbolic
+Icon=bookos-clock
 Type=Application
 Categories=Utility;Clock;
 StartupNotify=true
+StartupWMClass=bookos-clock

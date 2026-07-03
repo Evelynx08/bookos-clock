@@ -24,14 +24,15 @@ package() {
 Name=Bookos Clock
 Comment=Reloj, alarmas y temporizador
 Exec=bookos-clock
-Icon=alarm-symbolic
+Icon=bookos-clock
 Type=Application
 Categories=Utility;Clock;
 StartupNotify=true
+StartupWMClass=bookos-clock
 EOF
 
-  if [ -f "$startdir/src-tauri/icons/icon.png" ]; then
-    install -Dm644 "$startdir/src-tauri/icons/icon.png" \
-      "$pkgdir/usr/share/icons/hicolor/512x512/apps/bookos-clock.png"
-  fi
+  [ -f "$startdir/src-tauri/icons/icon.png" ] && install -Dm644 "$startdir/src-tauri/icons/icon.png" \
+    "$pkgdir/usr/share/icons/hicolor/512x512/apps/bookos-clock.png"
+  [ -f "$startdir/src-tauri/icons/icon.svg" ] && install -Dm644 "$startdir/src-tauri/icons/icon.svg" \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/bookos-clock.svg"
 }

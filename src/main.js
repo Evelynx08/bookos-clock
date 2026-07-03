@@ -41,8 +41,12 @@ const DEFAULT_SETTINGS = {
   loopMaxMin: 5,
   format24: true,
   showSeconds: true,
-  respectMute: true
+  respectMute: true,
+  uiLang: 'auto'
 };
+// i18n helper — uses global BookosI18n if loaded
+const i18n = (k, v) => (window.BookosI18n ? window.BookosI18n.t(k, v) : k);
+const locale = () => i18n("locale");
 let state = { alarms: [], cities: [], theme: 'auto', settings: { ...DEFAULT_SETTINGS } };
 let currentTab = 'clock';
 let isFullscreen = false;
@@ -55,6 +59,7 @@ async function loadState() {
   if (!state.cities) state.cities = [];
   if (!state.theme) state.theme = 'auto';
   state.settings = { ...DEFAULT_SETTINGS, ...(state.settings || {}) };
+  if (window.BookosI18n) BookosI18n.setLang(state.settings.uiLang || 'auto');
 }
 async function saveState() { try { await invoke('save_state', { state }); } catch(e){console.error(e);} }
 
@@ -82,7 +87,7 @@ function cycleTheme() {
 // ───────── TIME UTILS ─────────
 function partsInTz(date, tz) {
   const fmt24 = state.settings ? state.settings.format24 : true;
-  const f = new Intl.DateTimeFormat('es-ES', {
+  const f = new Intl.DateTimeFormat(locale(), {
     timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: !fmt24,
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
   });
@@ -104,7 +109,7 @@ function diffLabel(tz) {
   const local = tzOffsetHours(TZ_LOCAL);
   const there = tzOffsetHours(tz);
   const d = there - local;
-  if (Math.abs(d) < 0.01) return 'Misma hora';
+  if (Math.abs(d) < 0.01) return i18n('sameTime');
   const sign = d > 0 ? '+' : '−';
   const abs = Math.abs(d);
   const h = Math.floor(abs);
@@ -154,7 +159,7 @@ renderers.clock = () => {
     el('div', { class:'lc-date', id:'hero-date' }),
     next ? el('div', { class:'lc-next' },
       el('span', { class:'lc-next-icon', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg>' }),
-      el('span', {}, `Próxima: ${next}`)
+      el('span', {}, i18n('next', { t: next }))
     ) : null
   ));
   tickWorld();
@@ -180,9 +185,9 @@ function nextAlarmInfo() {
   if (!best) return null;
   const dayDiff = Math.floor((best.when - new Date(now.getFullYear(),now.getMonth(),now.getDate())) / 86400000);
   let prefix;
-  if (dayDiff === 0) prefix = 'hoy';
-  else if (dayDiff === 1) prefix = 'mañana';
-  else prefix = best.when.toLocaleDateString('es-ES', { weekday: 'long' });
+  if (dayDiff === 0) prefix = i18n('today');
+  else if (dayDiff === 1) prefix = i18n('tomorrow');
+  else prefix = best.when.toLocaleDateString(locale(), { weekday: 'long' });
   const hm = `${String(best.when.getHours()).padStart(2,'0')}:${String(best.when.getMinutes()).padStart(2,'0')}`;
   const lbl = best.alarm.label ? ` · ${best.alarm.label}` : '';
   return `${prefix} ${hm}${lbl}`;
@@ -656,7 +661,7 @@ function openAddCity() {
 function tzShortLabel(tz) {
   try {
     const now = new Date();
-    const f = new Intl.DateTimeFormat('es-ES', { timeZone: tz, hour:'2-digit', minute:'2-digit', hour12:false });
+    const f = new Intl.DateTimeFormat(locale(), { timeZone: tz, hour:'2-digit', minute:'2-digit', hour12:false });
     return f.format(now);
   } catch { return ''; }
 }
@@ -670,20 +675,20 @@ renderers.stopwatch = () => {
   if (!sw.laps.length) page.classList.add('page-center');
   else page.classList.remove('page-center');
 
-  page.append(el('div', { class:'h-title page-h-title' }, 'Cronómetro'));
+  page.append(el('div', { class:'h-title page-h-title' }, i18n('page.stopwatch')));
   const disp = el('div', { class:'timer-display', id:'sw-disp' });
   page.append(disp);
 
-  const startBtn = el('button', { class:'btn btn-primary btn-lg btn-wide', onclick: swToggle }, sw.running ? 'Pausar' : (sw.accum > 0 ? 'Reanudar' : 'Iniciar'));
-  const lapBtn = el('button', { class:'btn btn-secondary btn-lg', onclick: swLap }, 'Vuelta');
-  const resetBtn = el('button', { class:'btn btn-secondary btn-lg', onclick: swReset }, 'Reiniciar');
+  const startBtn = el('button', { class:'btn btn-primary btn-lg btn-wide', onclick: swToggle }, sw.running ? i18n('pause') : (sw.accum > 0 ? i18n('resume') : i18n('start')));
+  const lapBtn = el('button', { class:'btn btn-secondary btn-lg', onclick: swLap }, i18n('lap'));
+  const resetBtn = el('button', { class:'btn btn-secondary btn-lg', onclick: swReset }, i18n('reset'));
   const controls = (sw.running || sw.accum > 0)
     ? el('div', { class:'timer-controls' }, resetBtn, startBtn, lapBtn)
     : el('div', { class:'timer-controls' }, startBtn);
   page.append(controls);
 
   if (sw.laps.length) {
-    page.append(el('div', { class:'section-header' }, 'Vueltas'));
+    page.append(el('div', { class:'section-header' }, i18n('sec.laps')));
     const list = el('div', { class:'card-list' });
     const lapList = el('div', { class:'lap-list' });
     const times = sw.laps.map(l => l.delta);
@@ -695,7 +700,7 @@ renderers.stopwatch = () => {
         else if (l.delta === max) cls = ' slow';
       }
       lapList.append(el('div', { class:'lap-row'+cls },
-        el('span', {}, `Vuelta ${l.n}`),
+        el('span', {}, `${i18n('lap')} ${l.n}`),
         el('span', {}, fmtTime(l.delta, true))
       ));
     });
@@ -755,12 +760,12 @@ renderers.timer = () => {
   page.innerHTML = '';
   page.classList.add('page-center');
 
-  page.append(el('div', { class:'h-title page-h-title' }, 'Cuenta atrás'));
+  page.append(el('div', { class:'h-title page-h-title' }, i18n('page.timer')));
   if (tm.running || tm.remaining > 0) {
     const disp = el('div', { class:'timer-display', id:'tm-disp' });
     page.append(disp);
-    const playPause = el('button', { class:'btn btn-primary btn-lg', onclick: tmToggle }, tm.running ? 'Pausar' : 'Reanudar');
-    const cancel = el('button', { class:'btn btn-secondary btn-lg', onclick: tmCancel }, 'Cancelar');
+    const playPause = el('button', { class:'btn btn-primary btn-lg', onclick: tmToggle }, tm.running ? i18n('pause') : i18n('resume'));
+    const cancel = el('button', { class:'btn btn-secondary btn-lg', onclick: tmCancel }, i18n('cancel'));
     page.append(el('div', { class:'timer-controls' }, cancel, playPause));
     drawTm();
     return;
@@ -771,11 +776,11 @@ renderers.timer = () => {
   const mWheel = makeWheel(60, tm.lastM ?? 5);
   const sWheel = makeWheel(60, tm.lastS ?? 0);
   page.append(el('div', { class:'wheel-picker' },
-    el('div', { class:'wheel-col' }, hWheel.node, el('div', { class:'wheel-label' }, 'horas')),
+    el('div', { class:'wheel-col' }, hWheel.node, el('div', { class:'wheel-label' }, i18n('hour'))),
     el('div', { class:'wheel-sep' }, ':'),
-    el('div', { class:'wheel-col' }, mWheel.node, el('div', { class:'wheel-label' }, 'min')),
+    el('div', { class:'wheel-col' }, mWheel.node, el('div', { class:'wheel-label' }, i18n('minute'))),
     el('div', { class:'wheel-sep' }, ':'),
-    el('div', { class:'wheel-col' }, sWheel.node, el('div', { class:'wheel-label' }, 'seg'))
+    el('div', { class:'wheel-col' }, sWheel.node, el('div', { class:'wheel-label' }, i18n('second')))
   ));
   page.append(el('div', { class:'timer-controls' },
     el('button', { class:'btn btn-primary btn-lg btn-wide', onclick: () => {
@@ -787,7 +792,7 @@ renderers.timer = () => {
       clearInterval(tmInterval);
       tmInterval = setInterval(tmTick, 200);
       renderers.timer();
-    } }, 'Iniciar')
+    } }, i18n('start'))
   ));
 };
 
@@ -943,7 +948,7 @@ renderers.settings = () => {
 
   const s = state.settings;
   page.append(el('div', { class:'section-row', style:{margin:'14px 0 18px',width:'100%'} },
-    el('div', { class:'h-title' }, 'Ajustes')
+    el('div', { class:'h-title' }, i18n('settings'))
   ));
 
   // Helpers
@@ -972,7 +977,7 @@ renderers.settings = () => {
   };
 
   // Group: Sonido y alarmas
-  page.append(groupHeader('Sonido y alarmas'));
+  page.append(groupHeader(i18n('sec.sound')));
   const soundTrigger = el('button', { class:'sound-trigger sound-trigger-row', type:'button' },
     el('span', { class:'st-icon', html: SVG.note }),
     el('span', { class:'st-name' }, 'Cargando…'),
@@ -1012,24 +1017,42 @@ renderers.settings = () => {
   ));
 
   // Group: Apariencia
-  page.append(groupHeader('Apariencia'));
+  page.append(groupHeader(i18n('sec.appearance')));
+  const langSel = el('select', { class:'mini-select' },
+    el('option', { value:'auto' }, 'Auto'),
+    el('option', { value:'es' }, 'Español'),
+    el('option', { value:'en' }, 'English'),
+  );
+  langSel.value = s.uiLang || 'auto';
+  langSel.addEventListener('change', () => {
+    s.uiLang = langSel.value;
+    saveState();
+    if (window.BookosI18n) BookosI18n.setLang(langSel.value);
+    renderers.settings();
+    $$('.nav-btn').forEach(b => {
+      const tab = b.dataset.tab;
+      const span = b.querySelector('span');
+      if (span && tab) span.textContent = i18n('nav.' + tab);
+    });
+  });
   page.append(el('div', { class:'card-list' },
+    row(i18n('ui.lang'), i18n('ui.lang.ds'), langSel),
     row('Formato 24 horas', '13:45 en lugar de 1:45 PM', toggle('format24')),
     row('Mostrar segundos en Reloj', 'Segundero junto a la hora', toggle('showSeconds')),
     (() => {
       const themeBtn = el('button', { class:'btn btn-secondary btn-sm' }, themeLabel());
       themeBtn.addEventListener('click', () => { cycleTheme(); themeBtn.textContent = themeLabel(); });
-      return row('Tema', 'Claro · Oscuro · Auto', themeBtn);
+      return row(i18n('theme'), i18n('theme.ds'), themeBtn);
     })()
   ));
 
   // Group: Información
-  page.append(groupHeader('Información'));
+  page.append(groupHeader(i18n('sec.info')));
   page.append(el('div', { class:'card-list' },
     el('div', { class:'row' },
       el('div', { class:'row-main' },
         el('div', { class:'row-title' }, 'Bookos Clock'),
-        el('div', { class:'row-sub' }, 'v0.1.0 · Inspirado en BookOS Settings')
+        el('div', { class:'row-sub' }, i18n('version'))
       )
     )
   ));
