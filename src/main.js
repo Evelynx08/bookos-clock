@@ -21,15 +21,16 @@ const el = (tag, attrs={}, ...kids) => {
   return e;
 };
 
+// Heroicons (outline) — Sistema B: viewBox 24, fill none, stroke currentColor
 const SVG = {
-  plus: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
-  trash: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>',
-  alarm: '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="M22 6l-3-3"/></svg>',
-  globe: '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg>',
-  note: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
-  chev: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
-  play: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
-  upload: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>',
+  plus: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5v15m7.5-7.5h-15"/></svg>',
+  trash: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/></svg>',
+  alarm: '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/></svg>',
+  globe: '<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9.004 9.004 0 0 0 8.716-6.747M12 21a9.004 9.004 0 0 1-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 0 1 7.843 4.582M12 3a8.997 8.997 0 0 0-7.843 4.582m15.686 0A11.953 11.953 0 0 1 12 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0 1 21 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0 1 12 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 0 1 3 12c0-1.605.42-3.113 1.157-4.418"/></svg>',
+  note: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 9 10.5-3m0 6.553v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 1 1-.99-3.467l2.31-.66a2.25 2.25 0 0 0 1.632-2.163Zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 0 1-.99-3.467l2.31-.66A2.25 2.25 0 0 0 9 15.553Z"/></svg>',
+  chev: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>',
+  play: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z"/></svg>',
+  upload: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"/></svg>',
 };
 
 // ───────── STATE ─────────
@@ -136,7 +137,9 @@ function setTab(t, dir = 0) {
   setTimeout(() => {
     page.classList.remove('slide-out-l','slide-out-r','page-center','page-top','page-clock');
     page.scrollTop = 0;
-    renderers[t]();
+    // In fullscreen the clock tab keeps the big hero layout; other tabs render normally
+    if (isFullscreen && t === 'clock') renderFullscreen();
+    else renderers[t]();
     page.classList.add(dir > 0 ? 'slide-in-r' : 'slide-in-l');
     _swapping = false;
   }, 130);
@@ -158,7 +161,7 @@ renderers.clock = () => {
     el('div', { class:'lc-time', id:'hero-time' }),
     el('div', { class:'lc-date', id:'hero-date' }),
     next ? el('div', { class:'lc-next' },
-      el('span', { class:'lc-next-icon', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg>' }),
+      el('span', { class:'lc-next-icon', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/></svg>' }),
       el('span', {}, i18n('next', { t: next }))
     ) : null
   ));
@@ -197,7 +200,7 @@ function nextAlarmInfo() {
 renderers.world = () => {
   const page = $('#page');
   page.innerHTML = '';
-  page.classList.remove('page-center');
+  page.classList.remove('page-center','page-clock');
   page.classList.add('page-top');
 
   page.append(el('div', { class:'section-row', style:{margin:'14px 0 18px',width:'100%'} },
@@ -254,7 +257,7 @@ function tickWorld() {
 renderers.alarms = () => {
   const page = $('#page');
   page.innerHTML = '';
-  page.classList.remove('page-center');
+  page.classList.remove('page-center','page-clock');
   page.classList.add('page-top');
   page.append(el('div', { class:'section-row', style:{margin:'14px 0 18px',width:'100%'} },
     el('div', { class:'h-title' }, 'Alarmas'),
@@ -492,8 +495,8 @@ function showToast(text, kind = 'info') {
   document.querySelectorAll('.bk-toast').forEach(n => n.remove());
   clearTimeout(toastTimer);
   const icons = {
-    alarm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg>',
-    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>'
+    alarm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/></svg>',
+    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z"/></svg>'
   };
   const t = el('div', { class:`bk-toast bk-toast-${kind}` },
     el('span', { class:'bk-toast-icon', html: icons[kind] || icons.info }),
@@ -580,7 +583,7 @@ function showAlarmRinging(label, timeStr, sound, idx) {
   const overlay = el('div', { class:'bk-overlay alarm-ringing', onclick: e => { /* don't close on backdrop */ } },
     el('div', { class:'alarm-ring-card' },
       el('div', { class:'alarm-ring-bell' },
-        el('div', { class:'arb-icon', html: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" width="64" height="64"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg>` })
+        el('div', { class:'arb-icon', html: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="64" height="64"><path d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0M3.124 7.5A8.969 8.969 0 0 1 5.292 3m13.416 0a8.969 8.969 0 0 1 2.168 4.5"/></svg>` })
       ),
       el('div', { class:'alarm-ring-time' }, timeStr),
       el('div', { class:'alarm-ring-label' }, label),
@@ -904,6 +907,9 @@ async function toggleFullscreen() {
   _swapping = false;
   page.classList.remove('fs-morph-out');
   if (isFullscreen) {
+    // Fullscreen opens on the clock; swiping then pages through the other tabs
+    currentTab = 'clock';
+    $$('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === 'clock'));
     renderFullscreen();
     setupFsChrome();
   } else {
@@ -913,7 +919,8 @@ async function toggleFullscreen() {
 }
 function renderFullscreen() {
   const page = $('#page');
-  page.classList.remove('page-center','slide-in-l','slide-in-r','slide-out-l','slide-out-r');
+  page.classList.remove('page-center','page-top','slide-in-l','slide-in-r','slide-out-l','slide-out-r');
+  page.classList.add('page-clock');
   page.innerHTML = '';
   page.append(el('div', { class:'hero-clock' },
     el('div', { class:'hero-time', id:'hero-time' }),
@@ -1035,15 +1042,22 @@ renderers.settings = () => {
       if (span && tab) span.textContent = i18n('nav.' + tab);
     });
   });
+  const themeSel = el('select', { class:'mini-select' },
+    el('option', { value:'auto' }, i18n('theme.auto')),
+    el('option', { value:'light' }, i18n('theme.light')),
+    el('option', { value:'dark' }, i18n('theme.dark')),
+  );
+  themeSel.value = state.theme || 'auto';
+  themeSel.addEventListener('change', () => {
+    state.theme = themeSel.value;
+    saveState();
+    applyTheme();
+  });
   page.append(el('div', { class:'card-list' },
     row(i18n('ui.lang'), i18n('ui.lang.ds'), langSel),
+    row(i18n('theme'), i18n('theme.ds'), themeSel),
     row('Formato 24 horas', '13:45 en lugar de 1:45 PM', toggle('format24')),
-    row('Mostrar segundos en Reloj', 'Segundero junto a la hora', toggle('showSeconds')),
-    (() => {
-      const themeBtn = el('button', { class:'btn btn-secondary btn-sm' }, themeLabel());
-      themeBtn.addEventListener('click', () => { cycleTheme(); themeBtn.textContent = themeLabel(); });
-      return row(i18n('theme'), i18n('theme.ds'), themeBtn);
-    })()
+    row('Mostrar segundos en Reloj', 'Segundero junto a la hora', toggle('showSeconds'))
   ));
 
   // Group: Información
@@ -1236,7 +1250,6 @@ async function boot() {
   $('#maximize').onclick = () => tauriWin().toggleMaximize();
   $('#close').onclick = () => tauriWin().close();
   $('#fullscreen-btn').onclick = toggleFullscreen;
-  $('#theme-btn').onclick = cycleTheme;
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && isFullscreen) toggleFullscreen();
     else if (e.key === 'F11') { e.preventDefault(); toggleFullscreen(); }
