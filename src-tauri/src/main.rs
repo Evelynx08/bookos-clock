@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod bookos_activity;
+
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
@@ -175,6 +177,7 @@ fn main() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            bookos_palette_css,
             load_state,
             save_state,
             list_timezones,
@@ -187,9 +190,12 @@ fn main() {
             upload_sound,
             delete_user_sound,
             detect_system_theme
+            ,bookos_activity::bookos_activity_publish
+            ,bookos_activity::bookos_activity_close
         ])
         .setup(|app| {
             use tauri::Manager;
+            bookos_activity::listen(app.handle().clone(), "com.bookos.clock");
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.show();
             }
@@ -197,4 +203,16 @@ fn main() {
         })
         .run(tauri::generate_context!())
         .expect("error while running app");
+}
+
+// ── Color dinámico ───────────────────────────────────────────────────────
+// La paleta la genera BookOS Settings desde el fondo de pantalla y la deja en
+// ~/.config/bookos/palette.css. Aquí solo se lee: quien tiñe es la hoja, que
+// el cliente bookos-palette.js inyecta al final de <head>.
+#[tauri::command]
+fn bookos_palette_css() -> String {
+    std::env::var("HOME").ok()
+        .map(|h| std::path::Path::new(&h).join(".config/bookos/palette.css"))
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .unwrap_or_default()
 }

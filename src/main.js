@@ -756,15 +756,16 @@ function swLap() {
 }
 
 // ───────── TIMER (countdown) ─────────
-let tm = { running:false, endsAt:0, remaining:0, total:0 };
+let tm = { running:false, expired:false, endsAt:0, remaining:0, total:0 };
 let tmInterval = null;
+let tmLastActivity = 0;
 renderers.timer = () => {
   const page = $('#page');
   page.innerHTML = '';
   page.classList.add('page-center');
 
   page.append(el('div', { class:'h-title page-h-title' }, i18n('page.timer')));
-  if (tm.running || tm.remaining > 0) {
+  if (tm.running || tm.expired || tm.remaining > 0) {
     const disp = el('div', { class:'timer-display', id:'tm-disp' });
     page.append(disp);
     const playPause = el('button', { class:'btn btn-primary btn-lg', onclick: tmToggle }, tm.running ? i18n('pause') : i18n('resume'));
@@ -791,7 +792,7 @@ renderers.timer = () => {
       const total = ((h*60+m)*60 + s) * 1000;
       if (total <= 0) return;
       tm.lastH = h; tm.lastM = m; tm.lastS = s;
-      tm.total = total; tm.remaining = total; tm.endsAt = Date.now() + total; tm.running = true;
+      tm.total = total; tm.remaining = total; tm.endsAt = Date.now() + total; tm.running = true; tm.expired = false;
       clearInterval(tmInterval);
       tmInterval = setInterval(tmTick, 200);
       renderers.timer();
@@ -871,26 +872,67 @@ function makeWheel(count, initial = 0, opts = {}) {
     setValue: (v) => setIdx(v, false)
   };
 }
-function tmRemaining() { return tm.running ? Math.max(0, tm.endsAt - Date.now()) : tm.remaining; }
+function tmRemaining() {
+  if (tm.expired) return tm.endsAt - Date.now();
+  return tm.running ? Math.max(0, tm.endsAt - Date.now()) : tm.remaining;
+}
+function publishTimerActivity(force=false) {
+  if (!tm.running && !tm.expired && tm.remaining <= 0) {
+    invoke('bookos_activity_close', { appId:'com.bookos.clock' }).catch(() => {});
+    return;
+  }
+  const now = Date.now();
+  if (!force && now - tmLastActivity < 900) return;
+  tmLastActivity = now;
+  invoke('bookos_activity_publish', { appId:'com.bookos.clock', kind:'timer', state:{
+    activo: tm.running || tm.expired, pausado: !tm.running && !tm.expired,
+    titulo: tm.expired ? 'Tiempo cumplido' : 'Temporizador',
+    subtitulo: tm.expired ? 'Cuenta atrás finalizada' : '',
+    restante_ms: Math.round(tmRemaining()), duracion_ms: tm.total,
+  }}).catch(() => {});
+}
 function drawTm() {
   const d = $('#tm-disp');
   if (d) d.innerHTML = fmtTimeHTML(tmRemaining());
 }
 function tmTick() {
   drawTm();
+  publishTimerActivity();
   if (tm.running && Date.now() >= tm.endsAt) {
-    tm.running = false; tm.remaining = 0; clearInterval(tmInterval);
+    tm.running = false; tm.expired = true; tm.remaining = 0;
     invoke('notify_alarm', { title: 'Cuenta atrás', body: '¡Tiempo!' });
     invoke('play_sound', { sound: state.settings.timerSound, respectMute: state.settings.respectMute });
     renderers.timer();
+    publishTimerActivity(true);
   }
 }
 function tmToggle() {
+  if (tm.expired) return;
   if (tm.running) { tm.remaining = tmRemaining(); tm.running = false; clearInterval(tmInterval); }
   else { tm.endsAt = Date.now() + tm.remaining; tm.running = true; tmInterval = setInterval(tmTick, 200); }
   renderers.timer();
+  publishTimerActivity(true);
 }
-function tmCancel() { tm = { running:false, endsAt:0, remaining:0, total:0 }; clearInterval(tmInterval); renderers.timer(); }
+function tmSnooze() {
+  invoke('stop_sound').catch(() => {});
+  tm.expired = false; tm.running = true; tm.remaining = 5 * 60 * 1000;
+  tm.total = tm.remaining; tm.endsAt = Date.now() + tm.remaining;
+  clearInterval(tmInterval); tmInterval = setInterval(tmTick, 200);
+  renderers.timer(); publishTimerActivity(true);
+}
+function tmCancel() {
+  tm = { running:false, expired:false, endsAt:0, remaining:0, total:0 };
+  clearInterval(tmInterval); invoke('stop_sound').catch(() => {});
+  invoke('bookos_activity_close', { appId:'com.bookos.clock' }).catch(() => {});
+  renderers.timer();
+}
+
+window.__TAURI__.event.listen('bookos://activity-action', ({payload}) => {
+  if (payload?.action === 'pause' && tm.running) tmToggle();
+  else if (payload?.action === 'resume' && !tm.running && !tm.expired) tmToggle();
+  else if (payload?.action === 'snooze' && tm.expired) tmSnooze();
+  else if (payload?.action === 'stop') tmCancel();
+});
 
 // ───────── FULLSCREEN ─────────
 let fsHotzone = null;
@@ -1262,7 +1304,13 @@ async function boot() {
   setupGestures();
 
   // ticks
-  setInterval(() => { if (currentTab === 'clock' || currentTab === 'world' || isFullscreen) tickWorld(); }, 1000);
+  // Un reloj que se repinta cada segundo con la ventana oculta no lo ve nadie.
+  // Al volver se refresca de golpe, así que no se nota ningún salto.
+  setInterval(() => {
+    if (document.hidden) return;
+    if (currentTab === 'clock' || currentTab === 'world' || isFullscreen) tickWorld();
+  }, 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tickWorld(); });
   setInterval(checkAlarms, 15000);
   setTimeout(checkAlarms, 1500);
 
