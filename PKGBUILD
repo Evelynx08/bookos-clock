@@ -3,8 +3,8 @@ pkgver=1.0.0
 pkgrel=1
 pkgdesc="Reloj, alarmas, mundial, cronómetro y cuenta atrás para BookOS"
 arch=('x86_64')
-url="https://github.com/Evelynx08/bookos-clock"
-license=('MIT')
+url="https://github.com/bookos-os/bookos-clock"
+license=('LicenseRef-BookOS')
 depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'librsvg' 'libsoup3' 'libnotify' 'libpulse' 'libcanberra' 'ffmpeg')
 makedepends=('rust' 'cargo' 'nodejs' 'npm' 'pkgconf' 'base-devel')
 source=()
@@ -21,7 +21,8 @@ package() {
 
   install -Dm644 /dev/stdin "$pkgdir/usr/share/applications/bookos-clock.desktop" <<EOF
 [Desktop Entry]
-Name=Bookos Clock
+Name=Clock
+Name[es]=Reloj
 Comment=Reloj, alarmas y temporizador
 Exec=bookos-clock
 Icon=bookos-clock

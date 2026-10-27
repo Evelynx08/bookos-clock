@@ -1,7 +1,45 @@
 // BookOS Clock — frontend
 import { CITIES, flag } from './cities.js';
+
+// El idioma y el tema se eligen en Ajustes de BookOS, no por ventana.
+for (const id of ["theme-btn", "lang-btn"]) {
+  const control = document.getElementById(id);
+  if (control) control.hidden = true;
+}
+document.getElementById("seg-theme")?.closest(".detail-item")?.remove();
+const selectorTema = document.getElementById("themePicker")?.closest(".settings-row");
+if (selectorTema) selectorTema.hidden = true;
+
 const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
 const tauriWin = () => window.__TAURI__.window.getCurrentWindow();
+
+// Selector de archivos: el explorador de BookOS (AI-DESIGN-SYSTEM §9). Toma las
+// opciones de `dialog.open/save` de Tauri para que, si el explorador no está
+// instalado, pasen tal cual al diálogo de siempre.
+async function elegirRuta(modo, opciones = {}) {
+  const filtros = opciones.filters || [];
+  const exts = filtros.flatMap(f => f.extensions);
+  // Un filtro «*» es «todo»; el explorador solo aplica uno, la unión del resto.
+  const patrones = exts.includes('*') ? [] : exts.map(e => '*.' + e);
+  const ruta = opciones.defaultPath || '';
+  const corte = ruta.lastIndexOf('/');
+  try {
+    const rutas = await window.__TAURI__.core.invoke('elegir_ruta', { eleccion: {
+      modo: opciones.directory ? 'folder' : modo,
+      multiple: !!opciones.multiple,
+      patrones,
+      nombreFiltro: filtros.length === 1 ? filtros[0].name : undefined,
+      titulo: opciones.title,
+      nombre: modo === 'save' && ruta ? ruta.slice(corte + 1) : undefined,
+      inicio: corte > 0 ? ruta.slice(0, corte) : undefined,
+    } });
+    if (!rutas) return null;
+    return opciones.multiple ? rutas : rutas[0];
+  } catch (e) {
+    if (e !== 'sin-explorador') throw e;
+    return window.__TAURI__.dialog[modo](opciones);
+  }
+}
 
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
@@ -40,10 +78,10 @@ const DEFAULT_SETTINGS = {
   timerSound: 'alarm-clock-elapsed',
   snoozeMin: 5,
   loopMaxMin: 5,
+  showNavIcons: true,
   format24: true,
   showSeconds: true,
-  respectMute: true,
-  uiLang: 'auto'
+  respectMute: true
 };
 // i18n helper — uses global BookosI18n if loaded
 const i18n = (k, v) => (window.BookosI18n ? window.BookosI18n.t(k, v) : k);
@@ -53,14 +91,20 @@ let currentTab = 'clock';
 let isFullscreen = false;
 const TZ_LOCAL = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
+function applyNavIcons() {
+  $('#navbar')?.classList.toggle('text-only', !state.settings.showNavIcons);
+}
+
 async function loadState() {
   try { state = await invoke('load_state'); }
   catch { state = { alarms: [], cities: [], theme: 'auto' }; }
   if (!state.alarms) state.alarms = [];
   if (!state.cities) state.cities = [];
-  if (!state.theme) state.theme = 'auto';
+  state.theme = 'auto';
   state.settings = { ...DEFAULT_SETTINGS, ...(state.settings || {}) };
-  if (window.BookosI18n) BookosI18n.setLang(state.settings.uiLang || 'auto');
+  const idiomaBookOS = await invoke('bookos_language').catch(() => 'es');
+  if (window.BookosI18n) BookosI18n.setLang(idiomaBookOS);
+  applyNavIcons();
 }
 async function saveState() { try { await invoke('save_state', { state }); } catch(e){console.error(e);} }
 
@@ -86,9 +130,20 @@ function cycleTheme() {
 }
 
 // ───────── TIME UTILS ─────────
+// Los formateadores se guardan: el tic de cada segundo creaba uno por ciudad
+// más el local, y construirlo es lo caro (medido en node: 96 µs crearlo y
+// formatear frente a 6 µs solo formatear), además de basura para el recolector.
+// La clave lleva todo lo que cambia el resultado; son unas pocas entradas.
+const formateadores = new Map();
+function formateador(loc, opciones) {
+  const clave = loc + JSON.stringify(opciones);
+  let f = formateadores.get(clave);
+  if (!f) formateadores.set(clave, f = new Intl.DateTimeFormat(loc, opciones));
+  return f;
+}
 function partsInTz(date, tz) {
   const fmt24 = state.settings ? state.settings.format24 : true;
-  const f = new Intl.DateTimeFormat(locale(), {
+  const f = formateador(locale(), {
     timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: !fmt24,
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
   });
@@ -101,7 +156,7 @@ function partsInTz(date, tz) {
   };
 }
 function tzOffsetHours(tz, date=new Date()) {
-  const dtf = new Intl.DateTimeFormat('en-US',{timeZone:tz,hour12:false,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const dtf = formateador('en-US',{timeZone:tz,hour12:false,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
   const parts = Object.fromEntries(dtf.formatToParts(date).map(p=>[p.type,p.value]));
   const asUTC = Date.UTC(parts.year, parts.month-1, parts.day, parts.hour==='24'?0:parts.hour, parts.minute, parts.second);
   return (asUTC - date.getTime()) / 3_600_000;
@@ -339,7 +394,7 @@ async function openAlarmDialog(editIdx = -1) {
   const uploadBtn = el('button', { class:'sound-iconbtn', type:'button', title:'Subir sonido',
     onclick: async () => {
       try {
-        const sel = await window.__TAURI__.dialog.open({
+        const sel = await elegirRuta('open', {
           multiple:false,
           filters: [{ name:'Audio', extensions:['mp3','ogg','oga','wav','flac','m4a','opus'] }]
         });
@@ -664,7 +719,7 @@ function openAddCity() {
 function tzShortLabel(tz) {
   try {
     const now = new Date();
-    const f = new Intl.DateTimeFormat(locale(), { timeZone: tz, hour:'2-digit', minute:'2-digit', hour12:false });
+    const f = formateador(locale(), { timeZone: tz, hour:'2-digit', minute:'2-digit', hour12:false });
     return f.format(now);
   } catch { return ''; }
 }
@@ -711,6 +766,7 @@ renderers.stopwatch = () => {
     page.append(list);
   }
   drawSw();
+  if (sw.running && !swInterval) swInterval = setInterval(swTick, 31);
 };
 function swElapsed() { return sw.accum + (sw.running ? (performance.now() - sw.startedAt) : 0); }
 function drawSw() {
@@ -741,12 +797,19 @@ function fmtTimeHTML(ms) {
   const main = h > 0 ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
   return `${main}<span class="ms">.${String(cs).padStart(2,'0')}</span>`;
 }
+// Fuera de su pestaña el cronómetro no tiene dónde pintar y el tiempo sale de
+// `startedAt`, no de contar tics: el intervalo se apaga y lo vuelve a encender
+// `renderers.stopwatch`. Antes seguía despertando 32 veces por segundo.
+function swTick() {
+  if (currentTab !== 'stopwatch') { clearInterval(swInterval); swInterval = null; return; }
+  drawSw();
+}
 function swToggle() {
-  if (sw.running) { sw.accum = swElapsed(); sw.running = false; clearInterval(swInterval); }
-  else { sw.startedAt = performance.now(); sw.running = true; swInterval = setInterval(drawSw, 31); }
+  if (sw.running) { sw.accum = swElapsed(); sw.running = false; clearInterval(swInterval); swInterval = null; }
+  else { sw.startedAt = performance.now(); sw.running = true; }
   renderers.stopwatch();
 }
-function swReset() { sw = { running:false, startedAt:0, accum:0, laps:[] }; clearInterval(swInterval); renderers.stopwatch(); }
+function swReset() { sw = { running:false, startedAt:0, accum:0, laps:[] }; clearInterval(swInterval); swInterval = null; renderers.stopwatch(); }
 function swLap() {
   if (!sw.running && sw.accum === 0) return;
   const total = swElapsed();
@@ -979,8 +1042,10 @@ function setupFsChrome() {
   const show = () => mc.classList.add('show-chrome');
   const hide = () => mc.classList.remove('show-chrome');
   fsHotzone.addEventListener('mouseenter', show);
-  titlebar.addEventListener('mouseenter', show);
-  titlebar.addEventListener('mouseleave', hide);
+  // Por propiedad y no con addEventListener: la barra de título sobrevive a la
+  // pantalla completa y cada entrada le dejaba otro par de oyentes para siempre.
+  titlebar.onmouseenter = show;
+  titlebar.onmouseleave = hide;
 }
 function teardownFsChrome() {
   const mc = $('#mc');
@@ -1015,6 +1080,7 @@ renderers.settings = () => {
       s[key] = !s[key];
       t.classList.toggle('active', s[key]);
       saveState();
+      if (key === 'showNavIcons') applyNavIcons();
     });
     return t;
   };
@@ -1067,23 +1133,6 @@ renderers.settings = () => {
 
   // Group: Apariencia
   page.append(groupHeader(i18n('sec.appearance')));
-  const langSel = el('select', { class:'mini-select' },
-    el('option', { value:'auto' }, 'Auto'),
-    el('option', { value:'es' }, 'Español'),
-    el('option', { value:'en' }, 'English'),
-  );
-  langSel.value = s.uiLang || 'auto';
-  langSel.addEventListener('change', () => {
-    s.uiLang = langSel.value;
-    saveState();
-    if (window.BookosI18n) BookosI18n.setLang(langSel.value);
-    renderers.settings();
-    $$('.nav-btn').forEach(b => {
-      const tab = b.dataset.tab;
-      const span = b.querySelector('span');
-      if (span && tab) span.textContent = i18n('nav.' + tab);
-    });
-  });
   const themeSel = el('select', { class:'mini-select' },
     el('option', { value:'auto' }, i18n('theme.auto')),
     el('option', { value:'light' }, i18n('theme.light')),
@@ -1096,22 +1145,12 @@ renderers.settings = () => {
     applyTheme();
   });
   page.append(el('div', { class:'card-list' },
-    row(i18n('ui.lang'), i18n('ui.lang.ds'), langSel),
     row(i18n('theme'), i18n('theme.ds'), themeSel),
     row('Formato 24 horas', '13:45 en lugar de 1:45 PM', toggle('format24')),
-    row('Mostrar segundos en Reloj', 'Segundero junto a la hora', toggle('showSeconds'))
+    row('Mostrar segundos en Reloj', 'Segundero junto a la hora', toggle('showSeconds')),
+    row('Iconos en la navegación', 'Alterna entre iconos con nombre y solo texto', toggle('showNavIcons'))
   ));
 
-  // Group: Información
-  page.append(groupHeader(i18n('sec.info')));
-  page.append(el('div', { class:'card-list' },
-    el('div', { class:'row' },
-      el('div', { class:'row-main' },
-        el('div', { class:'row-title' }, 'Bookos Clock'),
-        el('div', { class:'row-sub' }, i18n('version'))
-      )
-    )
-  ));
 };
 
 function themeLabel() {
@@ -1169,7 +1208,7 @@ function openSettingsSoundPicker(key, triggerEl) {
   const uploadBtn = el('button', { class:'btn btn-secondary btn-sm', type:'button',
     onclick: async () => {
       try {
-        const sel = await window.__TAURI__.dialog.open({
+        const sel = await elegirRuta('open', {
           multiple:false,
           filters: [{ name:'Audio', extensions:['mp3','ogg','oga','wav','flac','m4a','opus'] }]
         });
