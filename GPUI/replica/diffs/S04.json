@@ -1,0 +1,49 @@
+{
+  "mode": "layout",
+  "original": {
+    "width": 1840,
+    "height": 1280
+  },
+  "clone": {
+    "width": 1840,
+    "height": 1280
+  },
+  "compared_at": {
+    "width": 480,
+    "height": 334
+  },
+  "height_delta_pct": 0.0,
+  "score": 86.5,
+  "verdict": "close",
+  "regions": [
+    {
+      "x": 1533,
+      "y": 0,
+      "w": 306,
+      "h": 153,
+      "cells": 2,
+      "where": "top right"
+    },
+    {
+      "x": 1380,
+      "y": 306,
+      "w": 153,
+      "h": 153,
+      "cells": 1,
+      "where": "top right"
+    },
+    {
+      "x": 460,
+      "y": 460,
+      "w": 153,
+      "h": 153,
+      "cells": 1,
+      "where": "middle left"
+    }
+  ],
+  "files": {
+    "original": "GPUI/replica/screens/S04-cronometro-es.png",
+    "clone": "GPUI/replica/clone-screens/S04-cronometro-es.png"
+  },
+  "diff_image": "GPUI/replica/diffs/S04.png"
+}

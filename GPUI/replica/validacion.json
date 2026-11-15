@@ -1,0 +1,18 @@
+{
+  "compilacion": "debug normal y con comprobacion ejecutadas",
+  "tests_rust": {
+    "aprobados": 8,
+    "fallidos": 0
+  },
+  "ventana": {
+    "es": "aprobado",
+    "en": "aprobado"
+  },
+  "clippy": "aprobado con -D warnings",
+  "rustfmt": "aprobado",
+  "desktop_file_validate": "aprobado",
+  "bash_n": "aprobado",
+  "rpmspec_parse": "aprobado",
+  "control_pruebas_en_binario_normal": false,
+  "release_rpm": "no compilado ni instalado"
+}

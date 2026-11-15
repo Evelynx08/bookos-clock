@@ -1,0 +1,42 @@
+{
+  "alarma": "creada con hora escrita y repetición; etiqueta editada; eliminada",
+  "ciudad": "buscada con nombre inglés; añadida como Europe/London; eliminada",
+  "estado_final": {
+    "seccion": "world",
+    "idioma": "en",
+    "alarmas": [],
+    "ciudades": [],
+    "ajustes": {
+      "defaultSound": "alarm-clock-elapsed",
+      "timerSound": "alarm-clock-elapsed",
+      "snoozeMin": 5,
+      "loopMaxMin": 5,
+      "showNavIcons": true,
+      "format24": true,
+      "showSeconds": true,
+      "respectMute": true,
+      "bookos.dynamicPalette": true
+    },
+    "timer": "Inactivo",
+    "restante": 0,
+    "cronometro": 0,
+    "corriendo": false,
+    "vueltas": 0,
+    "dialogo": null,
+    "error": null,
+    "detalle": null,
+    "timbre": false,
+    "pospuestas": 0,
+    "ruedas": [
+      0,
+      5,
+      0,
+      7,
+      30
+    ],
+    "tamano": [
+      920.0,
+      640.0
+    ]
+  }
+}

@@ -1,0 +1,3 @@
+bookos-explorer --bookos-portal /tmp/bookos-clock-pick-198175-1793465825687163964.txt --pick-mode open --pick-title Elegir sonido --pick-pattern *.mp3 --pick-pattern *.ogg --pick-pattern *.oga --pick-pattern *.wav --pick-pattern *.flac --pick-pattern *.m4a --pick-pattern *.opus 
+El selector nativo se abrió; se probó su terminación forzada como caso de error.
+La aceptación de un archivo se verifica aparte con un selector controlado.

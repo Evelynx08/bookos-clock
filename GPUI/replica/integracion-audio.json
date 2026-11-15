@@ -1,0 +1,10 @@
+{
+  "selector": "controlado para aceptación y cancelación; apertura nativa comprobada aparte",
+  "importacion": "correcta",
+  "temporal": "eliminado",
+  "reproduccion": "paplay real con WAV silencioso",
+  "parada": "solo termina el hijo propio",
+  "reproductor_ajeno": "sigue ejecutándose tras detener la vista previa",
+  "borrado": "archivo eliminado y preferencia restablecida",
+  "cancelacion": "sin error"
+}

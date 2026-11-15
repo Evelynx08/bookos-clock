@@ -1,0 +1,81 @@
+{
+  "mode": "layout",
+  "original": {
+    "width": 1840,
+    "height": 1280
+  },
+  "clone": {
+    "width": 1840,
+    "height": 1280
+  },
+  "compared_at": {
+    "width": 480,
+    "height": 334
+  },
+  "height_delta_pct": 0.0,
+  "score": 57.9,
+  "verdict": "partly",
+  "regions": [
+    {
+      "x": 153,
+      "y": 766,
+      "w": 460,
+      "h": 514,
+      "cells": 8,
+      "where": "bottom left"
+    },
+    {
+      "x": 1380,
+      "y": 306,
+      "w": 460,
+      "h": 613,
+      "cells": 7,
+      "where": "middle right"
+    },
+    {
+      "x": 920,
+      "y": 306,
+      "w": 306,
+      "h": 306,
+      "cells": 4,
+      "where": "top centre"
+    },
+    {
+      "x": 1533,
+      "y": 0,
+      "w": 306,
+      "h": 153,
+      "cells": 2,
+      "where": "top right"
+    },
+    {
+      "x": 460,
+      "y": 460,
+      "w": 153,
+      "h": 153,
+      "cells": 1,
+      "where": "middle left"
+    },
+    {
+      "x": 1226,
+      "y": 613,
+      "w": 153,
+      "h": 153,
+      "cells": 1,
+      "where": "middle right"
+    },
+    {
+      "x": 1686,
+      "y": 1073,
+      "w": 153,
+      "h": 153,
+      "cells": 1,
+      "where": "bottom right"
+    }
+  ],
+  "files": {
+    "original": "GPUI/replica/screens/S06-ajustes-es.png",
+    "clone": "GPUI/replica/clone-screens/S06-ajustes-es.png"
+  },
+  "diff_image": "GPUI/replica/diffs/S06.png"
+}

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name=Clock
+Name[es]=Reloj
+GenericName=Clock and alarms
+GenericName[es]=Reloj y alarmas
+Comment=World clock, alarms, stopwatch and timer
+Comment[es]=Reloj mundial, alarmas, cronómetro y cuenta atrás
+Exec=bookos-clock
+Icon=bookos-clock
+StartupWMClass=bookos-clock
+Terminal=false
+Type=Application
+Categories=Utility;Clock;

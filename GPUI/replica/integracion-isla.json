@@ -1,0 +1,66 @@
+{
+  "entorno": "bus D-Bus aislado con escritorio y audio simulados",
+  "publicaciones": 7,
+  "pause": "correcto",
+  "resume": "correcto",
+  "stop": "correcto",
+  "snooze": "correcto",
+  "contrato": [
+    {
+      "activo": true,
+      "pausado": false,
+      "titulo": "Temporizador",
+      "subtitulo": "",
+      "restante_ms": 29999,
+      "duracion_ms": 30000
+    },
+    {
+      "activo": false,
+      "pausado": true,
+      "titulo": "Temporizador",
+      "subtitulo": "",
+      "restante_ms": 29659,
+      "duracion_ms": 30000
+    },
+    {
+      "activo": false,
+      "pausado": true,
+      "titulo": "Temporizador",
+      "subtitulo": "",
+      "restante_ms": 29659,
+      "duracion_ms": 30000
+    },
+    {
+      "activo": true,
+      "pausado": false,
+      "titulo": "Temporizador",
+      "subtitulo": "",
+      "restante_ms": 29659,
+      "duracion_ms": 30000
+    },
+    {
+      "activo": true,
+      "pausado": false,
+      "titulo": "Temporizador",
+      "subtitulo": "",
+      "restante_ms": 999,
+      "duracion_ms": 1000
+    },
+    {
+      "activo": true,
+      "pausado": false,
+      "titulo": "Tiempo cumplido",
+      "subtitulo": "Cuenta atrás finalizada",
+      "restante_ms": -34,
+      "duracion_ms": 1000
+    },
+    {
+      "activo": true,
+      "pausado": false,
+      "titulo": "Temporizador",
+      "subtitulo": "",
+      "restante_ms": 299999,
+      "duracion_ms": 300000
+    }
+  ]
+}

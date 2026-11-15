@@ -1,0 +1,22 @@
+feature,area,priority,original,clone,notes
+Reloj local y fecha,Reloj,must,yes,yes,Capturas reales es/en; fecha y segundos; formato de 12/24 horas
+Próxima alarma,Reloj,must,yes,yes,Captura S01-proxima-alarma-en y calendario probado
+Pantalla completa y teclado,Navegación,must,yes,yes,F11 y Escape probados; capturas con controles ocultos y visibles
+Seis pestañas y gesto horizontal,Navegación,must,yes,partial,Pestañas y flechas probadas; gesto horizontal ejecutado; falta tarjeta de destino del HIG
+Crear editar activar y borrar alarmas,Alarmas,must,yes,yes,Crear y alternar en es/en; edición y eliminación comprobadas en crud.json
+Repetición por días y alarma única,Alarmas,must,yes,yes,Ocho pruebas Rust: emisión única y cambios de horario incluidos
+Aviso sonoro y posponer,Alarmas,must,yes,yes,Sonido del sistema y WAV real; Posponer deja una alarma pendiente; aviso sin foco forzado
+Buscar añadir y eliminar ciudades,Mundial,must,yes,yes,Búsqueda bilingüe y CRUD comprobados con Europe/London
+Zonas horarias y horario de verano,Mundial,must,yes,yes,Pruebas IANA Europe/Madrid en verano e invierno
+Cronómetro pausa y vueltas,Cronómetro,must,yes,yes,Pruebas de ventana en es/en; pausa estable y reinicio
+Vueltas rápida y lenta,Cronómetro,should,yes,yes,Captura de tres vueltas con tiempos mínimo y máximo resaltados
+Cuenta atrás pausa reanudar cancelar,Temporizador,must,yes,yes,Pruebas de ventana en es/en; cancelar restablece 5 min; duración cero no inicia
+Vencimiento y posponer,Temporizador,must,yes,yes,Vencimiento y exceso probados; posposición de 5 min comprobada
+Isla y acciones del escritorio,Integraciones,must,yes,partial,Contrato y cuatro señales probados en bus aislado; interacción física del compositor pendiente
+Sonidos del sistema y personalizados,Sonido,must,yes,yes,Vista previa del sistema y paplay real; importación y borrado comprobados
+Explorador BookOS para importar,Sonido,must,yes,partial,Apertura del explorador real; aceptación y cancelación con selector controlado
+Silencio del sistema y duración,Sonido,must,yes,yes,Ajustes y persistencia comprobados; respeto del silencio implementado con pactl
+Persistencia compatible con Tauri,Datos,must,yes,yes,Compatibilidad de JSON probada; guardado leído desde archivo tras los flujos
+Formato horario segundos e iconos,Ajustes,must,yes,yes,Interruptores ejecutados; capturas del formato de 12 h sin segundos
+Tema efectivo y paleta dinámica,Apariencia,must,yes,yes,Tema efectivo del escritorio; capturas claro/oscuro y paleta desactivada
+Español e inglés automáticos,Idioma,must,yes,yes,Flujos es/en; prioridad regional probada; cambio al recuperar el foco comprobado

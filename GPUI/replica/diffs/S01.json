@@ -1,0 +1,65 @@
+{
+  "mode": "layout",
+  "original": {
+    "width": 1840,
+    "height": 1280
+  },
+  "clone": {
+    "width": 1840,
+    "height": 1280
+  },
+  "compared_at": {
+    "width": 480,
+    "height": 334
+  },
+  "height_delta_pct": 0.0,
+  "score": 77.4,
+  "verdict": "close",
+  "regions": [
+    {
+      "x": 1533,
+      "y": 0,
+      "w": 306,
+      "h": 153,
+      "cells": 2,
+      "where": "top right"
+    },
+    {
+      "x": 613,
+      "y": 613,
+      "w": 306,
+      "h": 153,
+      "cells": 2,
+      "where": "middle centre"
+    },
+    {
+      "x": 1380,
+      "y": 306,
+      "w": 153,
+      "h": 153,
+      "cells": 1,
+      "where": "top right"
+    },
+    {
+      "x": 1073,
+      "y": 613,
+      "w": 153,
+      "h": 153,
+      "cells": 1,
+      "where": "middle centre"
+    },
+    {
+      "x": 1380,
+      "y": 613,
+      "w": 153,
+      "h": 153,
+      "cells": 1,
+      "where": "middle right"
+    }
+  ],
+  "files": {
+    "original": "GPUI/replica/screens/S01-reloj-es.png",
+    "clone": "GPUI/replica/clone-screens/S01-reloj-es.png"
+  },
+  "diff_image": "GPUI/replica/diffs/S01.png"
+}
