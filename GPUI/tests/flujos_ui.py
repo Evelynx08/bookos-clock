@@ -3,6 +3,7 @@ from pathlib import Path
 import json
 import os
 import subprocess
+import socket
 import tempfile
 import time
 
@@ -19,6 +20,15 @@ def probar(idioma):
         respuesta = orden.with_suffix(".respuesta")
         entorno = os.environ | {"XDG_CONFIG_HOME": str(config), "BOOKOS_CLOCK_PRUEBA": str(orden)}
         with (base / "registro.log").open("w") as registro:
+            servicio = subprocess.Popen([str(RAIZ / "target/debug/bookos-clock"), "--servicio"], env=entorno, stdout=registro, stderr=registro)
+            limite = time.monotonic() + 10
+            ruta_socket = config / "bookos-clock/sesion/motor.sock"
+            while not ruta_socket.exists():
+                if servicio.poll() is not None or time.monotonic() > limite:
+                    servicio.terminate()
+                    servicio.wait(timeout=5)
+                    raise AssertionError((base / "registro.log").read_text())
+                time.sleep(.05)
             app = subprocess.Popen([str(RAIZ / "target/debug/bookos-clock")], env=entorno, stdout=registro, stderr=registro)
             def enviar(**datos):
                 respuesta.unlink(missing_ok=True)
@@ -37,6 +47,15 @@ def probar(idioma):
                     raise AssertionError(salida)
                 time.sleep(.12)
                 return salida
+            def pedir_servicio(peticion):
+                with socket.socket(socket.AF_UNIX) as conexion:
+                    conexion.settimeout(3)
+                    conexion.connect(str(ruta_socket))
+                    conexion.sendall(json.dumps(peticion).encode() + b"\n")
+                    partes = []
+                    while bloque := conexion.recv(65536):
+                        partes.append(bloque)
+                return json.loads(b"".join(partes))
             def estado():
                 return enviar(accion="estado")
             def tecla(tecla):
@@ -123,6 +142,18 @@ def probar(idioma):
                 assert estado()["seccion"] == "clock"
                 tecla("escape")
                 assert estado()["error"] is None, estado()
+                pedir_servicio({"IniciarTimer": 60})
+                orden.write_text(json.dumps({"accion": "cerrar"}))
+                app.wait(timeout=5)
+                assert servicio.poll() is None, "Cerrar la ventana no debe terminar el servicio"
+                assert "EnMarcha" in pedir_servicio("Consultar")["timer"]
+                app = subprocess.Popen([str(RAIZ / "target/debug/bookos-clock")], env=entorno, stdout=registro, stderr=registro)
+                limite = time.monotonic() + 5
+                while "EnMarcha" not in (e := estado())["timer"]:
+                    if time.monotonic() > limite:
+                        raise AssertionError("La ventana no recuperó el temporizador: " + str(e))
+                assert 40_000 < e["restante"] <= 60_000, e
+                pedir_servicio("CancelarTimer")
                 print(f"Flujos de ventana ({idioma}): correctos", flush=True)
             finally:
                 if app.poll() is None:
@@ -132,6 +163,8 @@ def probar(idioma):
                     except subprocess.TimeoutExpired:
                         app.terminate()
                         app.wait(timeout=5)
+                servicio.terminate()
+                servicio.wait(timeout=5)
 
 
 if __name__ == "__main__":

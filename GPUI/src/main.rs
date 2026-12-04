@@ -3,6 +3,7 @@ mod comprobacion;
 mod dialogos;
 mod idioma;
 mod modelo;
+mod motor;
 mod servicios;
 mod vistas;
 
@@ -10,7 +11,7 @@ use bookos_ui::{
     Recursos, Tema,
     controles::{self, EstiloBoton},
     entrada::{self, Cambio, Entrada},
-    estado, icono, ventana,
+    icono, ventana,
 };
 use chrono::{Datelike, Local};
 use gpui::{
@@ -19,9 +20,10 @@ use gpui::{
 };
 use idioma::{Idioma, Traducciones};
 use modelo::{Alarma, Cronometro, Estado, Temporizador};
+use motor::{Peticion, Timbre};
 use servicios::{Evento, Orden};
 use std::{
-    sync::mpsc::{Receiver, Sender},
+    sync::mpsc::Sender,
     time::{Duration, Instant},
 };
 
@@ -116,15 +118,8 @@ enum Accion {
 }
 enum Reintento {
     Leer,
-    Guardar,
     Servicio(Orden),
     Sonidos,
-}
-struct Timbre {
-    alarma: Alarma,
-    hora: String,
-    inicio: Instant,
-    ultimo: Instant,
 }
 struct Vista {
     tema: Tema,
@@ -147,9 +142,9 @@ struct Vista {
     cronometro: Cronometro,
     timer: Temporizador,
     timbre: Option<Timbre>,
-    pospuestas: Vec<(Instant, Alarma)>,
+    pospuestas: usize,
     ordenes: Sender<Orden>,
-    eventos: Receiver<Evento>,
+    motor_pendientes: usize,
     error: Option<String>,
     error_detalle: Option<String>,
     toast: Option<bookos_ui::Toast>,
@@ -158,7 +153,6 @@ struct Vista {
     completa: bool,
     cromo: bool,
     ultimo_segundo: i64,
-    ultima_isla: Instant,
     arrastre: Option<gpui::Point<gpui::Pixels>>,
     gesto_x: f32,
     gesto_y: f32,
@@ -166,6 +160,7 @@ struct Vista {
     gesto_bloqueado: Instant,
     _subs: Vec<gpui::Subscription>,
     _tic: gpui::Task<()>,
+    _eventos: gpui::Task<()>,
 }
 fn recursos(ruta: &str) -> Option<&'static [u8]> {
     macro_rules! incluir {($($n:literal),*)=>{match ruta {$(concat!("iconos/",$n,".svg")=>Some(include_bytes!(concat!("../assets/iconos/",$n,".svg")).as_slice()),)* _=>None}};}
@@ -271,6 +266,25 @@ impl Vista {
                 }
             }
         });
+        let recepcion = cx.spawn(async move |vista, cx| {
+            let mut receptor = eventos;
+            loop {
+                let (siguiente, evento) = cx
+                    .background_executor()
+                    .spawn(async move {
+                        let evento = receptor.recv();
+                        (receptor, evento)
+                    })
+                    .await;
+                receptor = siguiente;
+                let Ok(evento) = evento else {
+                    break;
+                };
+                if vista.update(cx, |v, cx| v.recibir(evento, cx)).is_err() {
+                    break;
+                }
+            }
+        });
         let foco = cx.focus_handle();
         window.focus(&foco, cx);
         let mut v = Self {
@@ -295,9 +309,9 @@ impl Vista {
             cronometro: Cronometro::default(),
             timer: Temporizador::default(),
             timbre: None,
-            pospuestas: Vec::new(),
+            pospuestas: 0,
             ordenes,
-            eventos,
+            motor_pendientes: 0,
             reintento: error.as_ref().map(|_| Reintento::Leer),
             error,
             error_detalle,
@@ -306,7 +320,6 @@ impl Vista {
             completa: false,
             cromo: false,
             ultimo_segundo: 0,
-            ultima_isla: Instant::now(),
             arrastre: None,
             gesto_x: 0.,
             gesto_y: 0.,
@@ -314,6 +327,7 @@ impl Vista {
             gesto_bloqueado: Instant::now(),
             _subs: subs,
             _tic: tic,
+            _eventos: recepcion,
         };
         v.recargar(window, cx);
         v
@@ -341,11 +355,19 @@ impl Vista {
         if matches!(self.reintento, Some(Reintento::Leer)) {
             return;
         }
-        if let Err(e) = estado::guardar(APP_ID, &self.estado) {
-            self.fallo(e.to_string());
-            self.reintento = Some(Reintento::Guardar);
+        self.motor(Peticion::Preferencias {
+            settings: self.estado.settings.clone(),
+            cities: self.estado.cities.clone(),
+            theme: self.estado.theme.clone(),
+        });
+    }
+    fn motor(&mut self, peticion: Peticion) {
+        match self.ordenes.send(Orden::Motor(Box::new(peticion))) {
+            Ok(()) => self.motor_pendientes += 1,
+            Err(e) => self.fallo(e.to_string()),
         }
     }
+
     fn aplicar_tema(&mut self, window: &Window) {
         let oscuro = self.oscuro_sistema.unwrap_or(matches!(
             window.appearance(),
@@ -420,159 +442,77 @@ impl Vista {
         self.dialogo = Some(Dialogo::Alarma(i));
         self.edicion_guardada = i;
     }
-    fn publicar(&mut self) {
-        self.enviar(Orden::Publicar(servicios::actividad(
-            &self.timer,
-            self.textos.idioma,
-        )));
-        self.ultima_isla = Instant::now();
-    }
     fn cancelar_timer(&mut self) {
         self.timer = Temporizador::Inactivo;
         self.ruedas[..3].copy_from_slice(&[0, 5, 0]);
-        self.enviar(Orden::Detener);
-        self.enviar(Orden::CerrarActividad);
+        self.motor(Peticion::CancelarTimer);
     }
-    fn sonar(&mut self, a: Alarma) {
-        let titulo = if a.label.is_empty() {
-            self.t("alarm")
-        } else {
-            a.label.clone()
-        };
-        let hora = Local::now().format("%H:%M").to_string();
-        self.enviar(Orden::Notificar(titulo, hora.clone()));
-        self.enviar(Orden::Reproducir(
-            a.sound.clone(),
-            self.estado.settings.respect_mute,
-        ));
-        self.timbre = Some(Timbre {
-            alarma: a,
-            hora,
-            inicio: Instant::now(),
-            ultimo: Instant::now(),
-        });
+    fn recibir(&mut self, evento: Evento, cx: &mut Context<Self>) {
+        match evento {
+            Evento::Motor(v, respuesta) => {
+                if respuesta {
+                    self.motor_pendientes = self.motor_pendientes.saturating_sub(1);
+                }
+                if self.motor_pendientes != 0 {
+                    return;
+                }
+                self.estado = v.estado;
+                self.timer = v.timer;
+                self.timbre = v.timbre;
+                self.pospuestas = v.pospuestas;
+                if let Some(e) = v.error {
+                    self.fallo(e);
+                }
+            }
+            Evento::Error(e, orden) => {
+                if matches!(orden, Some(Orden::Motor(_))) {
+                    self.motor_pendientes = self.motor_pendientes.saturating_sub(1);
+                }
+                self.fallo(e);
+                self.reintento = orden.map(Reintento::Servicio);
+            }
+            Evento::Tema(oscuro) => {
+                self.oscuro_sistema = Some(oscuro);
+                self.tema = if self.estado.settings.paleta_dinamica {
+                    Tema::cargar(oscuro)
+                } else if oscuro {
+                    Tema::oscuro()
+                } else {
+                    Tema::claro()
+                };
+            }
+            Evento::Importado(s) => {
+                match self.dialogo {
+                    Some(Dialogo::Sonidos(d)) => self.elegir_sonido(d, s),
+                    Some(Dialogo::Alarma(_)) => self.borrador.sound = s,
+                    _ => (),
+                }
+                self.recargar_sonidos();
+            }
+            Evento::Borrado(s) => {
+                if self.borrador.sound == s {
+                    self.borrador.sound = servicios::SONIDO.into();
+                }
+                if self.estado.settings.default_sound == s {
+                    self.estado.settings.default_sound = servicios::SONIDO.into();
+                }
+                if self.estado.settings.timer_sound == s {
+                    self.estado.settings.timer_sound = servicios::SONIDO.into();
+                }
+                self.motor(Peticion::RetirarSonido(s));
+                self.guardar();
+                self.recargar_sonidos();
+            }
+            Evento::Accion(_) => (),
+        }
+        cx.notify();
     }
     fn tic(&mut self, cx: &mut Context<Self>) {
-        while let Ok(evento) = self.eventos.try_recv() {
-            match evento {
-                Evento::Error(e, orden) => {
-                    self.fallo(e);
-                    self.reintento = orden.map(Reintento::Servicio);
-                }
-                Evento::Tema(oscuro) => {
-                    self.oscuro_sistema = Some(oscuro);
-                    self.tema = if self.estado.settings.paleta_dinamica {
-                        Tema::cargar(oscuro)
-                    } else if oscuro {
-                        Tema::oscuro()
-                    } else {
-                        Tema::claro()
-                    };
-                }
-                Evento::Importado(s) => {
-                    match self.dialogo {
-                        Some(Dialogo::Sonidos(d)) => self.elegir_sonido(d, s),
-                        Some(Dialogo::Alarma(_)) => self.borrador.sound = s,
-                        _ => (),
-                    }
-                    self.recargar_sonidos();
-                }
-                Evento::Borrado(s) => {
-                    if self.borrador.sound == s {
-                        self.borrador.sound = servicios::SONIDO.into();
-                    }
-                    if self.estado.settings.default_sound == s {
-                        self.estado.settings.default_sound = servicios::SONIDO.into();
-                    }
-                    if self.estado.settings.timer_sound == s {
-                        self.estado.settings.timer_sound = servicios::SONIDO.into();
-                    }
-                    for a in &mut self.estado.alarms {
-                        if a.sound == s {
-                            a.sound = servicios::SONIDO.into();
-                        }
-                    }
-                    self.guardar();
-                    self.recargar_sonidos();
-                }
-                Evento::Accion(a) => match a.as_str() {
-                    "pause" if matches!(self.timer, Temporizador::EnMarcha { .. }) => {
-                        self.timer.alternar();
-                        self.publicar();
-                    }
-                    "resume" if matches!(self.timer, Temporizador::Pausado { .. }) => {
-                        self.timer.alternar();
-                        self.publicar();
-                    }
-                    "snooze" if matches!(self.timer, Temporizador::Cumplido { .. }) => {
-                        self.enviar(Orden::Detener);
-                        self.timer.iniciar(Duration::from_secs(300));
-                        self.publicar();
-                    }
-                    "stop" => self.cancelar_timer(),
-                    _ => (),
-                },
-            }
-            cx.notify();
-        }
         let ahora = Local::now();
         if ahora.timestamp() != self.ultimo_segundo {
             self.ultimo_segundo = ahora.timestamp();
-            let mut disparos = Vec::new();
-            for a in &mut self.estado.alarms {
-                if a.comprobar(ahora) {
-                    disparos.push(a.clone());
-                }
-            }
-            if !disparos.is_empty() {
-                self.guardar();
-                for a in disparos {
-                    self.sonar(a);
-                }
-            }
-            let mut pendientes = Vec::new();
-            std::mem::swap(&mut pendientes, &mut self.pospuestas);
-            for (cuando, a) in pendientes {
-                if cuando <= Instant::now() {
-                    self.sonar(a);
-                } else {
-                    self.pospuestas.push((cuando, a));
-                }
-            }
             if matches!(self.seccion, Seccion::Reloj | Seccion::Mundial) {
                 cx.notify();
-            }
-        }
-        if self.timer.comprobar() {
-            self.enviar(Orden::Notificar(
-                self.t("page.timer"),
-                self.tr("¡Tiempo!", "Time is up!"),
-            ));
-            self.enviar(Orden::Reproducir(
-                self.estado.settings.timer_sound.clone(),
-                self.estado.settings.respect_mute,
-            ));
-            self.publicar();
-            cx.notify();
-        }
-        if !matches!(self.timer, Temporizador::Inactivo)
-            && self.ultima_isla.elapsed() >= Duration::from_millis(900)
-        {
-            self.publicar();
-        }
-        if let Some(t) = &self.timbre {
-            if t.inicio.elapsed()
-                >= Duration::from_secs(u64::from(self.estado.settings.loop_max_min) * 60)
-            {
-                self.enviar(Orden::Detener);
-                self.timbre = None;
-                cx.notify();
-            } else if t.ultimo.elapsed() >= Duration::from_millis(4500) {
-                let sonido = t.alarma.sound.clone();
-                self.enviar(Orden::Reproducir(sonido, self.estado.settings.respect_mute));
-                if let Some(t) = &mut self.timbre {
-                    t.ultimo = Instant::now();
-                }
             }
         }
         if (self.seccion == Seccion::Cronometro && self.cronometro.corriendo())
@@ -596,11 +536,15 @@ impl Vista {
             Accion::EditarAlarma(i) => self.abrir_alarma(Some(i), cx),
             Accion::BorrarAlarma(i) => {
                 self.estado.alarms.remove(i);
-                self.guardar();
+                self.motor(Peticion::BorrarAlarma(i));
             }
             Accion::AlternarAlarma(i) => {
                 self.estado.alarms[i].enabled = !self.estado.alarms[i].enabled;
-                self.guardar();
+                self.motor(if self.estado.alarms[i].enabled {
+                    Peticion::HabilitarAlarma(i)
+                } else {
+                    Peticion::DeshabilitarAlarma(i)
+                });
                 self.avisar_proxima(self.estado.alarms[i].siguiente(Local::now()), cx);
             }
             Accion::GuardarAlarma => {
@@ -614,7 +558,10 @@ impl Vista {
                     } else {
                         self.estado.alarms.push(self.borrador.clone());
                     }
-                    self.guardar();
+                    self.motor(Peticion::GuardarAlarma {
+                        indice: i,
+                        alarma: self.borrador.clone(),
+                    });
                     self.avisar_proxima(self.borrador.siguiente(Local::now()), cx);
                     self.dialogo = None;
                     self.enviar(Orden::Detener);
@@ -672,19 +619,15 @@ impl Vista {
                 let [h, m, s, ..] = self.ruedas;
                 let total = Duration::from_secs(u64::from(h * 3600 + m * 60 + s));
                 if !total.is_zero() {
-                    self.timer.iniciar(total);
-                    self.publicar();
+                    self.motor(Peticion::IniciarTimer(total.as_secs()));
                 }
             }
             Accion::TemporizadorAlternar => {
-                self.timer.alternar();
-                self.publicar();
+                self.motor(Peticion::AlternarTimer);
             }
             Accion::TemporizadorCancelar => self.cancelar_timer(),
             Accion::PosponerTimer => {
-                self.enviar(Orden::Detener);
-                self.timer.iniciar(Duration::from_secs(300));
-                self.publicar();
+                self.motor(Peticion::PosponerTimer);
             }
             Accion::Ajuste(k) => {
                 let s = &mut self.estado.settings;
@@ -748,20 +691,8 @@ impl Vista {
                 self.confirmar_rueda(cx);
                 window.focus(&self.foco, cx);
             }
-            Accion::DetenerAlarma => {
-                self.timbre = None;
-                self.enviar(Orden::Detener);
-            }
-            Accion::PosponerAlarma => {
-                if let Some(t) = self.timbre.take() {
-                    self.pospuestas.push((
-                        Instant::now()
-                            + Duration::from_secs(u64::from(self.estado.settings.snooze_min) * 60),
-                        t.alarma,
-                    ));
-                }
-                self.enviar(Orden::Detener);
-            }
+            Accion::DetenerAlarma => self.motor(Peticion::DetenerAlarma),
+            Accion::PosponerAlarma => self.motor(Peticion::PosponerAlarma),
             Accion::Reintentar => {
                 self.error = None;
                 self.error_detalle = None;
@@ -773,7 +704,6 @@ impl Vista {
                             self.reintento = Some(Reintento::Leer);
                         }
                     },
-                    Some(Reintento::Guardar) => self.guardar(),
                     Some(Reintento::Servicio(o)) => self.enviar(o),
                     Some(Reintento::Sonidos) => self.recargar_sonidos(),
                     None => (),
@@ -933,7 +863,6 @@ impl Vista {
 }
 impl Drop for Vista {
     fn drop(&mut self) {
-        let _ = self.ordenes.send(Orden::CerrarActividad);
         let _ = self.ordenes.send(Orden::Salir);
     }
 }
@@ -1062,6 +991,23 @@ impl Render for Vista {
     }
 }
 fn main() {
+    let argumentos: Vec<String> = std::env::args().skip(1).collect();
+    if argumentos.iter().any(|a| a == "--servicio") {
+        if let Err(e) = motor::ejecutar() {
+            eprintln!("Servicio del reloj: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    if let Err(e) = motor::asegurar() {
+        eprintln!("No se pudo iniciar el servicio del reloj: {e}");
+        if argumentos.iter().any(|a| a == "--segundo-plano") {
+            std::process::exit(1);
+        }
+    }
+    if argumentos.iter().any(|a| a == "--segundo-plano") {
+        return;
+    }
     gpui_platform::application()
         .with_assets(Recursos(recursos))
         .run(|cx: &mut App| {

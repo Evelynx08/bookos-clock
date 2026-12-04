@@ -1,0 +1,11 @@
+[Unit]
+Description=Alarmas y temporizadores de BookOS
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/bookos-clock --servicio
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

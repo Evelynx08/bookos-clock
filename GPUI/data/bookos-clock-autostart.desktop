@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Clock alarms
+Name[es]=Alarmas del reloj
+Exec=bookos-clock --segundo-plano
+TryExec=bookos-clock
+Icon=bookos-clock
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

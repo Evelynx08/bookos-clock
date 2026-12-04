@@ -70,13 +70,19 @@ impl Alarma {
         }
         coincide
     }
+
+    pub fn comprobar_entre(&mut self, anterior: DateTime<Local>, ahora: DateTime<Local>) -> bool {
+        // Tras suspender no basta con comparar el minuto actual: puede haber pasado la hora.
+        let vencida = self.siguiente(anterior).filter(|fecha| *fecha <= ahora);
+        vencida.is_some_and(|fecha| self.comprobar(fecha)) || self.comprobar(ahora)
+    }
 }
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Ciudad {
     pub tz: String,
     pub label: String,
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Ajustes {
     pub default_sound: String,
@@ -105,7 +111,7 @@ impl Default for Ajustes {
         }
     }
 }
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Estado {
     pub alarms: Vec<Alarma>,
@@ -142,7 +148,7 @@ impl Cronometro {
         }
     }
 }
-#[derive(Default, Debug)]
+#[derive(Clone, Default, Debug, Serialize, Deserialize)]
 pub enum Temporizador {
     #[default]
     Inactivo,

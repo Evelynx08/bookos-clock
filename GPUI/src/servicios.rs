@@ -1,6 +1,7 @@
 use serde_json::{Value, json};
 use std::{
-    fs, io,
+    fs,
+    io::{self, Read},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::mpsc::{self, Receiver, Sender},
@@ -22,11 +23,25 @@ pub const SONIDOS: [&str; 8] = [
     "trash-empty",
 ];
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TipoAviso {
+    Alarma,
+    Temporizador,
+}
+
 #[derive(Clone)]
 pub enum Orden {
+    Reconectar,
+    Motor(Box<crate::motor::Peticion>),
+    CerrarAviso(TipoAviso),
+    Avisar {
+        tipo: TipoAviso,
+        titulo: String,
+        cuerpo: String,
+        acciones: Vec<(String, String)>,
+    },
     Reproducir(String, bool),
     Detener,
-    Notificar(String, String),
     Publicar(Value),
     CerrarActividad,
     Importar(String),
@@ -35,6 +50,7 @@ pub enum Orden {
     Salir,
 }
 pub enum Evento {
+    Motor(Box<crate::motor::Instantanea>, bool),
     Error(String, Option<Orden>),
     Importado(String),
     Borrado(String),
@@ -86,6 +102,18 @@ fn parar(reproductor: &mut Option<Child>) {
             eprintln!("No se pudo recoger el reproductor: {e}");
         }
     }
+}
+fn cerrar_avisos(avisos: &mut Vec<(TipoAviso, Child)>, tipo: Option<TipoAviso>) {
+    avisos.retain_mut(|(grupo, aviso)| {
+        if tipo.is_some_and(|t| t != *grupo) {
+            return true;
+        }
+        let _ = aviso.kill();
+        if let Err(e) = aviso.wait() {
+            eprintln!("No se pudo recoger la notificación: {e}");
+        }
+        false
+    });
 }
 fn reproducir(sonido: &str, silencio: bool) -> io::Result<Option<Child>> {
     if silencio {
@@ -202,32 +230,84 @@ fn borrar(ruta: &Path) -> Result<(), String> {
     fs::remove_file(real).map_err(|e| e.to_string())
 }
 pub fn iniciar() -> (Sender<Orden>, Receiver<Evento>) {
+    iniciar_con_motor(true)
+}
+pub fn iniciar_auxiliar() -> (Sender<Orden>, Receiver<Evento>) {
+    iniciar_con_motor(false)
+}
+fn iniciar_con_motor(consultar_motor: bool) -> (Sender<Orden>, Receiver<Evento>) {
     let (ordenes, rx) = mpsc::channel::<Orden>();
     let (tx, eventos) = mpsc::channel();
-    let señales = tx.clone();
-    thread::spawn(move || {
-        let Ok(conn) = zbus::blocking::Connection::session() else {
-            return;
-        };
-        let Ok(proxy) = zbus::blocking::Proxy::new(&conn, DESTINO, RUTA, DESTINO) else {
-            return;
-        };
-        let Ok(mensajes) = proxy.receive_signal("ActivityAction") else {
-            return;
-        };
-        for mensaje in mensajes {
-            if let Ok((app, accion, _)) = mensaje.body().deserialize::<(String, String, String)>()
-                && app == ACTIVIDAD
-                && señales.send(Evento::Accion(accion)).is_err()
-            {
-                break;
+    if !consultar_motor {
+        let señales = tx.clone();
+        thread::spawn(move || {
+            let Ok(conn) = zbus::blocking::Connection::session() else {
+                return;
+            };
+            let Ok(proxy) = zbus::blocking::Proxy::new(&conn, DESTINO, RUTA, DESTINO) else {
+                return;
+            };
+            let Ok(mensajes) = proxy.receive_signal("ActivityAction") else {
+                return;
+            };
+            for mensaje in mensajes {
+                if let Ok((app, accion, _)) =
+                    mensaje.body().deserialize::<(String, String, String)>()
+                    && app == ACTIVIDAD
+                    && señales.send(Evento::Accion(accion)).is_err()
+                {
+                    break;
+                }
             }
-        }
-    });
+        });
+    }
     thread::spawn(move || {
         let conn = zbus::blocking::Connection::session().ok();
         let mut reproductor: Option<Child> = None;
+        let mut avisos: Vec<(TipoAviso, Child)> = Vec::new();
         loop {
+            if consultar_motor {
+                let evento = match crate::motor::consultar(&crate::motor::Peticion::Consultar) {
+                    Ok(v) => Evento::Motor(Box::new(v), false),
+                    Err(e) => Evento::Error(e, Some(Orden::Reconectar)),
+                };
+                if tx.send(evento).is_err() {
+                    break;
+                }
+            }
+            avisos.retain_mut(|(_, aviso)| match aviso.try_wait() {
+                Ok(None) => true,
+                Ok(Some(estado)) => {
+                    if estado.success() {
+                        let mut accion = String::new();
+                        if let Some(mut salida) = aviso.stdout.take() {
+                            match salida.read_to_string(&mut accion) {
+                                Ok(_) if !accion.trim().is_empty() => {
+                                    let _ = tx.send(Evento::Accion(accion.trim().to_owned()));
+                                }
+                                Ok(_) => (),
+                                Err(e) => {
+                                    let _ = tx.send(Evento::Error(e.to_string(), None));
+                                }
+                            }
+                        }
+                    } else {
+                        let _ = tx.send(Evento::Error(
+                            format!("Notificación del reloj: {estado}"),
+                            None,
+                        ));
+                    }
+                    false
+                }
+                Err(e) => {
+                    let _ = tx.send(Evento::Error(e.to_string(), None));
+                    let _ = aviso.kill();
+                    if let Err(e) = aviso.wait() {
+                        eprintln!("No se pudo recoger la notificación: {e}");
+                    }
+                    false
+                }
+            });
             if let Some(hijo) = &mut reproductor {
                 match hijo.try_wait() {
                     Ok(Some(estado)) => {
@@ -246,7 +326,7 @@ pub fn iniciar() -> (Sender<Orden>, Receiver<Evento>) {
                     }
                 }
             }
-            let orden = if reproductor.is_some() {
+            let orden = if reproductor.is_some() || !avisos.is_empty() || consultar_motor {
                 match rx.recv_timeout(std::time::Duration::from_millis(200)) {
                     Ok(o) => o,
                     Err(mpsc::RecvTimeoutError::Timeout) => continue,
@@ -260,6 +340,42 @@ pub fn iniciar() -> (Sender<Orden>, Receiver<Evento>) {
             };
             let reintento = orden.clone();
             let resultado: Result<(), String> = match orden {
+                Orden::Reconectar => crate::motor::asegurar(),
+                Orden::Motor(p) => crate::motor::consultar(&p).map(|v| {
+                    let _ = tx.send(Evento::Motor(Box::new(v), true));
+                }),
+                Orden::CerrarAviso(tipo) => {
+                    cerrar_avisos(&mut avisos, Some(tipo));
+                    Ok(())
+                }
+                Orden::Avisar {
+                    tipo,
+                    titulo,
+                    cuerpo,
+                    acciones,
+                } => {
+                    cerrar_avisos(&mut avisos, Some(tipo));
+                    let mut comando = Command::new("notify-send");
+                    comando.args([
+                        "-a",
+                        "bookos-clock",
+                        "-i",
+                        "bookos-clock",
+                        "-u",
+                        "critical",
+                        "-t",
+                        "0",
+                    ]);
+                    for (id, texto) in acciones {
+                        comando.arg("--action").arg(format!("{id}={texto}"));
+                    }
+                    comando
+                        .args(["--", &titulo, &cuerpo])
+                        .stdout(Stdio::piped())
+                        .spawn()
+                        .map(|aviso| avisos.push((tipo, aviso)))
+                        .map_err(|e| e.to_string())
+                }
                 Orden::Reproducir(s, m) => {
                     parar(&mut reproductor);
                     match reproducir(&s, m) {
@@ -274,26 +390,6 @@ pub fn iniciar() -> (Sender<Orden>, Receiver<Evento>) {
                     parar(&mut reproductor);
                     Ok(())
                 }
-                Orden::Notificar(t, c) => Command::new("notify-send")
-                    .args([
-                        "-a",
-                        "bookos-clock",
-                        "-i",
-                        "bookos-clock",
-                        "-u",
-                        "critical",
-                        &t,
-                        &c,
-                    ])
-                    .status()
-                    .map_err(|e| e.to_string())
-                    .and_then(|s| {
-                        if s.success() {
-                            Ok(())
-                        } else {
-                            Err(s.to_string())
-                        }
-                    }),
                 Orden::Importar(t) => {
                     let respuesta = tx.clone();
                     thread::spawn(move || match importar(&t) {
@@ -350,6 +446,7 @@ pub fn iniciar() -> (Sender<Orden>, Receiver<Evento>) {
                 }
                 Orden::Salir => {
                     parar(&mut reproductor);
+                    cerrar_avisos(&mut avisos, None);
                     break;
                 }
             };
@@ -358,6 +455,7 @@ pub fn iniciar() -> (Sender<Orden>, Receiver<Evento>) {
             }
         }
         parar(&mut reproductor);
+        cerrar_avisos(&mut avisos, None);
     });
     (ordenes, eventos)
 }

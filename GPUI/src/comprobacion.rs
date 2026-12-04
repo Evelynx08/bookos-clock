@@ -74,8 +74,8 @@ fn ejecutar(
                     let campo=[&v.etiqueta,&v.buscador].into_iter().chain(v.numeros.iter()).find(|e|e.focus_handle(cx).is_focused(w)).cloned().ok_or("ningún campo de texto tiene el foco")?;
                     campo.update(cx,|e,cx|e.replace_text_in_range(None,o["texto"].as_str().unwrap_or_default(),w,cx));
                 },
-                "sonar"=>v.sonar(Alarma{label:"Prueba de alarma".into(),..Default::default()}),
-                "estado"=>return Ok(json!({"seccion":v.seccion.clave(),"idioma":v.textos.idioma.texto("es","en"),"alarmas":v.estado.alarms,"ciudades":v.estado.cities,"ajustes":v.estado.settings,"timer":format!("{:?}",v.timer),"restante":v.timer.restante_ms(),"cronometro":v.cronometro.transcurrido().as_millis(),"corriendo":v.cronometro.corriendo(),"vueltas":v.cronometro.vueltas.len(),"dialogo":v.dialogo.map(|d|match d{Dialogo::Alarma(_)=>"alarma",Dialogo::Ciudad=>"ciudad",Dialogo::Sonidos(_)=>"sonidos"}),"error":v.error,"detalle":v.error_detalle,"timbre":v.timbre.is_some(),"pospuestas":v.pospuestas.len(),"ruedas":v.ruedas,"tamano":[f32::from(w.viewport_size().width),f32::from(w.viewport_size().height)]})),
+                "sonar"=>v.motor(Peticion::ProbarAlarma(Alarma{label:"Prueba de alarma".into(),..Default::default()})),
+                "estado"=>return Ok(json!({"seccion":v.seccion.clave(),"idioma":v.textos.idioma.texto("es","en"),"alarmas":v.estado.alarms,"ciudades":v.estado.cities,"ajustes":v.estado.settings,"timer":format!("{:?}",v.timer),"restante":v.timer.restante_ms(),"cronometro":v.cronometro.transcurrido().as_millis(),"corriendo":v.cronometro.corriendo(),"vueltas":v.cronometro.vueltas.len(),"dialogo":v.dialogo.map(|d|match d{Dialogo::Alarma(_)=>"alarma",Dialogo::Ciudad=>"ciudad",Dialogo::Sonidos(_)=>"sonidos"}),"error":v.error,"detalle":v.error_detalle,"timbre":v.timbre.is_some(),"pospuestas":v.pospuestas,"ruedas":v.ruedas,"tamano":[f32::from(w.viewport_size().width),f32::from(w.viewport_size().height)]})),
                 _=>return Err("acción de prueba desconocida".into()),
             }cx.notify();Ok(json!({"correcto":true}))
         }).map_err(|e|e.to_string())?,
